@@ -1,10 +1,10 @@
 # Short answers
 
-**1. The job of each layer**
-The route (`users.routes.js`) matches a URL and HTTP method, runs validation, and calls a controller method. The controller (`UsersController`) reads data from `req`, calls the service, and sends the status code and JSON response. The service (`UsersService`) holds the business rules, such as unique emails, hashing the password and never returning the hash. The repository (`UsersRepository`) only stores and finds data in an in-memory `Map`.
+**1. Middleware pipeline**
+If middleware neither calls `next()` nor sends a response, Express leaves the request unresolved and the client eventually gets a timeout. If `requireJson` were registered after `app.use('/api/v1/users', ...)`, its form-encoded POST would never reach it because the users route is already matched and may continue through the route pipeline. Depending on the route handler and body, the request would likely receive a confusing validation 400 instead of the intended 415. Middleware order is therefore important, and `requireJson` must run before the JSON parser and routes.
 
-**2. Why arrow-function class fields?**
-The router receives `controller.list` as a plain function, so Express calls it without the controller object in front of it. A normal method would then have `this` as `undefined`, and `this.usersService` would throw a `TypeError`. An arrow function takes `this` from the instance where it was created, so it stays bound.
+**2. Dependency Injection**
+Dependency Injection means a class receives the dependencies it needs instead of constructing them internally. In `container.js`, `createContainer()` creates the `UsersRepository`, passes it into `UsersService`, passes that service into `UsersController`, and passes the controller to the router and app. Tests can override the repository, hasher, or complete service through `overrides`, while production simply calls `createContainer()` with no overrides.
 
-**3. Why is the code hard to test?**
-The controller calls `new UsersService(new UsersRepository())` inside its constructor, so a test cannot easily pass in a fake service or repository. Testing the controller therefore also runs the real service, real password hashing and real storage. This makes tests slower, harder to isolate and harder to force into error cases. Dependency injection fixes this by passing the service into the constructor.
+**3. Tests that require Dependency Injection**
+The controller unit test that injects a `vi.fn()` fake service could not be written with Assignment 2.1 because `UsersController` constructed a real `UsersService` and `UsersRepository` inside its own constructor. The integration test that replaces the entire service with a fake service could also not be written before DI because `createApp()` did not accept container objects and the routes always created their own real controller. DI also enables fast fake hashing and fresh repositories for each test.
